@@ -62,7 +62,7 @@ PersonalPortfolio/
 │   ├── database.js            # Mongoose connection manager
 │   ├── http.js                # HTTP helpers (cookies, CSRF, static files, body parsing)
 │   ├── templates.js           # Mustache-like template engine ({{ variable }})
-│   ├── html-builders.js       # Functions that generate HTML fragments for posts/projects
+│   ├── html-builders.js       # Page HTML shared by the server and the static build
 │   ├── post-helpers.js        # Post validation, workflow transitions, normalization
 │   ├── upload-helpers.js      # Multipart parsing, image validation (magic bytes)
 │   └── models/
@@ -110,6 +110,7 @@ PersonalPortfolio/
 ├── tests/                     # Test suite
 │   ├── server.integration.test.js  # Integration tests (runs actual HTTP server)
 │   ├── data.unit.test.js           # Unit tests for data utilities
+│   ├── auth.unit.test.js           # Unit tests for password hashing
 │   ├── messages.unit.test.js       # Unit tests for the contact inbox store
 │   └── public-scripts.unit.test.js # Syntax-checks every public/*.js file
 │
@@ -198,7 +199,7 @@ npm test
 
 This runs the Node.js built-in test runner with `--test-concurrency=1` (sequential), scoped to `tests/**/*.test.js`. Tests include:
 - **Integration tests** (`server.integration.test.js`) — spins up a real HTTP server, makes requests, validates responses. Forces `MONGODB_URI=''` before requiring the server so it never depends on your real database being reachable.
-- **Unit tests** (`data.unit.test.js`) — HTML sanitization and URL validation
+- **Unit tests** (`data.unit.test.js`, `auth.unit.test.js`, `messages.unit.test.js`) — HTML sanitization, URL validation, password hashing (current scrypt and legacy PBKDF2), and the contact inbox store
 - **Static-analysis regression test** (`public-scripts.unit.test.js`) — syntax-checks every file in `public/*.js`. Catches the class of bug where a browser script has a JS syntax error that silently kills all interactivity on a page (this happened once — see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Linting

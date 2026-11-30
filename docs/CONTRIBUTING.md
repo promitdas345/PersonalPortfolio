@@ -134,7 +134,16 @@ Create `views/skills.html`:
 
 ### Step 2: Add the route
 
-Open `routes/pages.js` and add a new route handler:
+If the page is just a template with no data filled in, add one line to `SIMPLE_PAGES` at the top of `routes/pages.js`. That serves it at `/skills` **and** adds it to the static build, with nothing to change in `build.js`:
+
+```javascript
+const SIMPLE_PAGES = {
+  // ...existing pages
+  '/skills': 'skills.html',
+};
+```
+
+If the page fills in data (like `{{ skillsList }}` above), add a route handler in `routes/pages.js` instead:
 
 ```javascript
 if (normalizedPathname === '/skills') {
@@ -145,9 +154,9 @@ if (normalizedPathname === '/skills') {
 }
 ```
 
-### Step 3: Add to the static build (optional)
+### Step 3: Add to the static build (data pages only)
 
-If you want this page in the static build, open `build.js` and add to `buildStaticPages()`:
+Pages in `SIMPLE_PAGES` are already in the static build. For a page with a route handler, add the same render to `build.js` (put any HTML both need in `lib/html-builders.js` so the two stay identical):
 
 ```javascript
 const skills = await renderTemplate('skills.html', {

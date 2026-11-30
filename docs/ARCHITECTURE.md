@@ -259,16 +259,15 @@ The `renderTemplate(name, vars)` function:
 
 ### `lib/html-builders.js`
 
-Factory function that creates HTML fragment builders. These generate the repetitive HTML chunks used in pages:
+Factory function, `createHtmlBuilders(escapeHtml, sanitizeRichHtml)`, that builds the HTML for every content page. Both `routes/pages.js` and `build.js` use it, so the live site and the static build render identical markup:
 
-- `buildBlogCard(post)` — Full blog card for listing pages
-- `buildPostTags(post)` — Hashtag badges
-- `buildPostEngagement(post)` — Reactions/comments/reposts summary
-- `buildPostReactionControls(post)` — Interactive reaction buttons
-- `buildPostMediaGallery(post)` — Image/video gallery
-- `buildMetricsSection(items)` — Project metrics list
-- `buildArchitectureSection(items)` — Project architecture list
-- `buildOwnershipSection(text)` — Project ownership paragraph
+- `buildHomeVars(posts, projects)` — Home page lists (three newest posts, first three projects)
+- `buildBlogCard(post)` — Blog card for the listing page
+- `buildPostPageVars(post, reactionControls)` — Everything `post.html` needs (tags, engagement, media gallery, LinkedIn link)
+- `buildPostReactionControls(post, enabled)` — Interactive reaction buttons (live server only)
+- `buildProjectCard(project)` — Card on the projects listing
+- `buildProjectPageVars(project)` — Everything `project.html` needs (highlights, metrics, architecture, ownership)
+- `buildChallengesPageVars(challenges)` / `buildChallengePageVars(challenge)` — Challenge listing and detail pages
 
 ---
 
@@ -390,7 +389,7 @@ npm run build
 **What it does:**
 1. Clears the `dist/` directory
 2. Copies `public/` → `dist/public/`
-3. Renders every page template with current data
+3. Renders every page template with current data, using the same `lib/html-builders.js` functions and `SIMPLE_PAGES` list (from `routes/pages.js`) as the live server
 4. Writes HTML files using clean URL structure (`/blog/my-post/index.html`)
 
 **What it does NOT include:**
