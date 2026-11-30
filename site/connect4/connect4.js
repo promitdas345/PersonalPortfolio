@@ -81,14 +81,6 @@
         moveHistory.push(col);
     }
 
-    function undoPiece(col) {
-        heights[col]++;
-        const row = heights[col];
-        board[row][col] = EMPTY;
-        moveCount--;
-        moveHistory.pop();
-    }
-
     /* ─── win detection (UI — for highlighting cells) ──────── */
     const DIRECTIONS = [[0, 1], [1, 0], [1, 1], [1, -1]];
 
@@ -115,14 +107,6 @@
     function boardFull() { return moveCount >= TOTAL_CELLS; }
 
     /* ═══ BITBOARD AI ENGINE ═══════════════════════════════ */
-
-    function bbHasWon(pos) {
-        for (const d of BB_DIRS) {
-            const m = pos & (pos >> d);
-            if ((m & (m >> (d + d))) !== 0n) return true;
-        }
-        return false;
-    }
 
     function bbPossible(mask) {
         return (mask + BB_BOT_ROW) & BB_BOARD;
@@ -435,7 +419,6 @@
 
     /* ─── rendering ────────────────────────────────────────── */
     const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => document.querySelectorAll(sel);
 
     let canvas, ctx;
     const CELL = 80;

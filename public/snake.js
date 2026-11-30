@@ -459,8 +459,6 @@ document.addEventListener('DOMContentLoaded', () => {
         // Draw body segments (tail to head)
         for (let i = snake.length - 1; i >= 0; i--) {
             const seg = snake[i];
-            const cx = seg.x * CELL + CELL / 2;
-            const cy = seg.y * CELL + CELL / 2;
 
             // Rounded rectangle body segment
             const inset = 1;
@@ -487,8 +485,6 @@ document.addEventListener('DOMContentLoaded', () => {
             // Connect segments (fill gaps between)
             if (i < snake.length - 1) {
                 const next = snake[i + 1];
-                const mx = (seg.x + next.x) / 2 * CELL + CELL / 2;
-                const my = (seg.y + next.y) / 2 * CELL + CELL / 2;
 
                 // Handle wrapping — don't draw connector if segments are far apart
                 const distX = Math.abs(seg.x - next.x);
