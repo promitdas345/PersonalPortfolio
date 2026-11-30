@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased] — 2026-11-30 — Simpler, smaller codebase
+
+### Changed
+
+- **The live site and the static build now render from one set of page builders.** `build.js` had its own copy of about 150 lines of page HTML from `routes/pages.js` (home lists, project cards and pages, post pages, both challenge pages), and the copies had drifted: the static build did not escape project image URLs or sanitize challenge instructions. Both now call `lib/html-builders.js`, and the eight template-only pages (about, contact, games, photography, resume tutorial) come from one `SIMPLE_PAGES` table in `routes/pages.js`, so a new plain page is a one-line change that also reaches the static build.
+- **Helpers that were copied between modules now exist once:** `createId` (four copies), the parse-a-date-with-fallback helper (three copies under two names), the temp-file-then-rename JSON writer (three copies; the admin store's copy now also cleans up its temp file on failure, like the others) and `normalizeReactions` (two copies). `projects.json` writes use the same atomic writer as posts and messages.
+- The 429 login-lockout response and the session cookie options were each written out twice in `routes/api.js`; each is now one helper.
+
+### Removed
+
+- `extracted_nefs/` (396 photo thumbnails, ~600 MB), `scratch_gallery.html`, `scratch_nef_gallery.html` and `extract.py`: a local photo-picking workflow with hard-coded `C:\Users` paths, committed by accident. The site only uses the photos in `public/images/photography/`. The tracked repository drops from about 663 MB to 34 MB, which also makes every Render and Netlify clone faster.
+- `fix.js`, a one-off script whose change is already in `views/resume-tutorial.html`.
+- `tests/security-check.js`, which could not run (it required `tests/lib/data`) and was not part of `npm test`; replaced by `tests/auth.unit.test.js`, which covers the password checks it was meant to verify.
+- Unused code: exports nothing imported, `invalidatePostsCache`, unused Connect 4 functions (`undoPiece`, `bbHasWon`) and Snake variables, unused imports and catch bindings.
+
+### Security
+
+- **Upgraded `mongoose` 9.10.0 → 9.13.1** for a high-severity advisory published in November (connection-level `sanitizeFilter` not applied, prototype-pollution issues), which made CI's `npm audit` step fail.
+
+### Verification
+
+- A before/after snapshot of every page, static file and read-only API (signed out, signed out with Google Analytics on, and signed in), plus about 60 write actions (login lockout, posts, projects, reactions, uploads, site-file edits, contact form, inbox) and the data files they change, is byte-identical to `main`, apart from the two edited game scripts. The static build differs only where it now matches the live server, and screenshots of all 26 static pages are pixel-identical.
+- Both games were played in Chromium on `main` and on this change: same moves, same AI replies, no page errors. Lint (0 errors), tests (19/19) and `npm audit` (0 vulnerabilities) pass on Node 24 and Node 26.
+
 ## [Unreleased] — 2026-10-27 — Clear the npm audit findings
 
 ### Security
