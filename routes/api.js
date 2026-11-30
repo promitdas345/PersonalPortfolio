@@ -1,6 +1,6 @@
 const fs = require('fs/promises');
 const path = require('path');
-const { sendJson, sendText, enforceMutationGuards, parseJsonBody, readBodyBuffer, trim, loginKey, isSecureRequest, serializeCookie, createId } = require('../lib/http');
+const { sendJson, enforceMutationGuards, parseJsonBody, readBodyBuffer, trim, loginKey, isSecureRequest, serializeCookie, createId, writeJsonAtomic } = require('../lib/http');
 const { hasCapability, userCapabilities } = require('../lib/admin-store');
 const { slugify, POST_SORT_FIELDS } = require('../lib/data');
 const {
@@ -39,6 +39,21 @@ function createApiRoutes(deps) {
     const normalized = sanitizeUrl(trim(value || '/public/images/placeholder.png', 500));
     return normalized === '#' ? '/public/images/placeholder.png' : normalized;
   };
+
+  const sessionCookie = (req, token, maxAgeSeconds) =>
+    serializeCookie(auth.ADMIN_SESSION_COOKIE, token, {
+      path: '/',
+      maxAge: maxAgeSeconds,
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: isSecureRequest(req),
+    });
+
+  function sendLoginRateLimited(res, retryAfterMs) {
+    const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+    const error = `Too many login attempts. Try again in ${seconds} seconds.`;
+    return sendJson(res, 429, { success: false, error }, { 'Retry-After': String(seconds) });
+  }
 
   // Submissions now persist, so an unthrottled form would let one sender fill the inbox.
   const contactAttempts = new Map();
@@ -81,42 +96,16 @@ function createApiRoutes(deps) {
         const ip = auth.getRequestIp(req);
         const userAgent = auth.getRequestUserAgent(req);
         const rateState = auth.evaluateLoginRateLimit(store, login, ip);
-        if (rateState.limited) {
-          return sendJson(
-            res,
-            429,
-            {
-              success: false,
-              error: `Too many login attempts. Try again in ${Math.max(1, Math.ceil(rateState.retryAfterMs / 1000))} seconds.`,
-            },
-            { 'Retry-After': String(Math.max(1, Math.ceil(rateState.retryAfterMs / 1000))) }
-          );
-        }
+        if (rateState.limited) return sendLoginRateLimited(res, rateState.retryAfterMs);
         const user = store.users.find(candidate => auth.loginMatchesUser(candidate, login));
         if (!user || user.status !== 'active' || !auth.verifyPassword(password, user.passwordHash)) {
           const failedState = await auth.recordFailedLogin(login, ip);
-          if (failedState.limited) {
-            return sendJson(
-              res,
-              429,
-              {
-                success: false,
-                error: `Too many login attempts. Try again in ${Math.max(1, Math.ceil(failedState.retryAfterMs / 1000))} seconds.`,
-              },
-              { 'Retry-After': String(Math.max(1, Math.ceil(failedState.retryAfterMs / 1000))) }
-            );
-          }
+          if (failedState.limited) return sendLoginRateLimited(res, failedState.retryAfterMs);
           return sendJson(res, 401, { success: false, error: 'Invalid username/email or password.' });
         }
         auth.upgradePasswordHashIfLegacy(user.id, password).catch(() => {});
         const { token, session } = await auth.createSession(user, req);
-        const cookie = serializeCookie(auth.ADMIN_SESSION_COOKIE, token, {
-          path: '/',
-          maxAge: Math.floor(auth.ADMIN_SESSION_TTL_MS / 1000),
-          httpOnly: true,
-          sameSite: 'Lax',
-          secure: isSecureRequest(req),
-        });
+        const cookie = sessionCookie(req, token, Math.floor(auth.ADMIN_SESSION_TTL_MS / 1000));
         await auth.mutateStore(next => {
           auth.clearLoginFailures(next, login, ip);
           const target = next.users.find(candidate => candidate.id === user.id);
@@ -157,14 +146,7 @@ function createApiRoutes(deps) {
       const context = await auth.authContext(req);
       if (context.session && !enforceMutationGuards(req, res, context.session)) return;
       if (context.session) await auth.deleteSession(context.session.token);
-      const expiredCookie = serializeCookie(auth.ADMIN_SESSION_COOKIE, '', {
-        path: '/',
-        maxAge: 0,
-        httpOnly: true,
-        sameSite: 'Lax',
-        secure: isSecureRequest(req),
-      });
-      return sendJson(res, 200, { success: true }, { 'Set-Cookie': expiredCookie });
+      return sendJson(res, 200, { success: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
     }
 
     if (normalizedPathname === '/api/admin/site-file' && method === 'GET') {
@@ -495,7 +477,7 @@ function createApiRoutes(deps) {
           authorId: context.user.id,
         };
         projects.push(project);
-        await fs.writeFile(projectsFile, `${JSON.stringify(projects, null, 2)}\n`, 'utf8');
+        await writeJsonAtomic(projectsFile, projects);
         invalidateAllCaches();
         return sendJson(res, 201, { success: true, project });
       } catch (err) {
@@ -537,7 +519,7 @@ function createApiRoutes(deps) {
           ownership: body.ownership !== undefined ? trim(body.ownership, 1000) : current.ownership,
           content: body.content !== undefined ? sanitizeRichHtml(body.content) : current.content,
         };
-        await fs.writeFile(projectsFile, `${JSON.stringify(projects, null, 2)}\n`, 'utf8');
+        await writeJsonAtomic(projectsFile, projects);
         invalidateAllCaches();
         return sendJson(res, 200, { success: true, project: projects[index] });
       } catch (err) {
@@ -554,7 +536,7 @@ function createApiRoutes(deps) {
       const index = projects.findIndex(project => project.id === projectId);
       if (index < 0) return sendJson(res, 404, { success: false, error: 'Project not found.' });
       projects.splice(index, 1);
-      await fs.writeFile(projectsFile, `${JSON.stringify(projects, null, 2)}\n`, 'utf8');
+      await writeJsonAtomic(projectsFile, projects);
       invalidateAllCaches();
       return sendJson(res, 200, { success: true });
     }

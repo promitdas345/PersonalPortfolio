@@ -70,7 +70,7 @@ async function fetchJson(route, options = {}) {
   let payload = null;
   try {
     payload = await response.json();
-  } catch (err) {
+  } catch {
     payload = null;
   }
   return { response, payload };
