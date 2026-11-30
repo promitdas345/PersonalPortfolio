@@ -58,6 +58,7 @@ const renderTemplate = createRenderer(VIEWS_DIR);
 const loaders = createLoaders({
   postsFile: POSTS_FILE,
   projectsFile: PROJECTS_FILE,
+  challengesFile: path.join(DATA_DIR, 'challenges.json'),
   pacmanSectionFile: PACMAN_SECTION_FILE,
   analyticsPartialFile: ANALYTICS_PARTIAL_FILE,
 });
@@ -88,7 +89,7 @@ const auth = createAuthSystem({
 
 const { getStaticFile } = createStaticFileServer(PUBLIC_DIR);
 const resolveEditablePath = createEditableFileResolver({ viewsDir: VIEWS_DIR, dataDir: DATA_DIR, publicDir: PUBLIC_DIR });
-const htmlBuilders = createHtmlBuilders(loaders.escapeHtml);
+const htmlBuilders = createHtmlBuilders(loaders.escapeHtml, loaders.sanitizeRichHtml);
 
 const handleApiRoute = createApiRoutes({
   auth,
